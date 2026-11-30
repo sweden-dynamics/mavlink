@@ -20,6 +20,45 @@
         <param index="2" label="To" minValue="0" maxValue="255" increment="1">input_id to command from now on.</param>
       </entry>
     </enum>
+    <enum name="SD_INPUT_STATUS_FLAGS" bitmask="true">
+      <description>State of the inputs as a whole, for SD_INPUT_STATUS.</description>
+      <entry value="1" name="SD_INPUT_STATUS_FLAGS_COMMAND_VALID">
+        <description>The commanding input has a valid link: the vehicle is flown by it, not in RC loss.</description>
+      </entry>
+      <entry value="2" name="SD_INPUT_STATUS_FLAGS_SECONDARY_VALID">
+        <description>The secondary input has a valid link carrying every mapped stick: it could take command.</description>
+      </entry>
+      <entry value="4" name="SD_INPUT_STATUS_FLAGS_DESIGNATED_HEARD">
+        <description>The designated primary (RC_PRI_CTRL) has a valid link.</description>
+      </entry>
+    </enum>
+    <enum name="SD_INPUT_HANDOVER_SWITCH">
+      <description>The designated primary's handover switch (RC_MAP_HNDOVR), for SD_INPUT_STATUS.</description>
+      <entry value="0" name="SD_INPUT_HANDOVER_SWITCH_NONE">
+        <description>No switch mapped, or no designated primary.</description>
+      </entry>
+      <entry value="1" name="SD_INPUT_HANDOVER_SWITCH_OFF">
+        <description>Off: the designated primary commands while connected.</description>
+      </entry>
+      <entry value="2" name="SD_INPUT_HANDOVER_SWITCH_ON">
+        <description>On: command is handed to the other inputs, and moves between them by MAV_CMD_SD_INPUT_HANDOVER.</description>
+      </entry>
+    </enum>
+    <enum name="SD_INPUT_LINK_FLAGS" bitmask="true">
+      <description>One RC link slot's state, for SD_INPUT_STATUS.</description>
+      <entry value="1" name="SD_INPUT_LINK_FLAGS_SEEN">
+        <description>The slot has carried frames.</description>
+      </entry>
+      <entry value="2" name="SD_INPUT_LINK_FLAGS_VALID">
+        <description>Fresh, not lost, not failsafe.</description>
+      </entry>
+      <entry value="4" name="SD_INPUT_LINK_FLAGS_COMMANDING">
+        <description>The link the vehicle is flown by.</description>
+      </entry>
+      <entry value="8" name="SD_INPUT_LINK_FLAGS_SECONDARY">
+        <description>The secondary input's selected link.</description>
+      </entry>
+    </enum>
   </enums>
   <messages>
     <message id="53000" name="SD_CONTROLLER_INPUT">
@@ -60,6 +99,29 @@
       <field type="float" name="flow_sigma" units="rad/s" invalid="NaN">1-sigma uncertainty of the flow rate (integrated_x and integrated_y divided by integration_time_us), per axis. NaN: refused pair, no valid flow (still sent, never a gap).</field>
       <field type="float" name="hagl" units="m" invalid="-1">Height above ground level: vertical height of the sensor above the visible surface below it (ground, or canopy where that is what the camera sees) - not a slant range along the sensor axis. From the companion's own height source (map height, estimator, terrain matching), valid at time_usec. -1: unknown.</field>
       <field type="float" name="hagl_sigma" units="m" invalid="NaN">1-sigma uncertainty of hagl. NaN: unknown.</field>
+    </message>
+    <message id="53002" name="SD_INPUT_STATUS">
+      <description>The flight controller's RC input mux: which input commands, how command can move (secondary, designated primary radio and its handover switch, an automatic handover that may still be reclaimed) and every link it hears. Sent on every change and at 1 Hz, so the companion can confirm a MAV_CMD_SD_INPUT_HANDOVER and see command move any other way (switch, automatic promotion, reclaim).</description>
+      <field type="uint32_t" name="time_boot_ms" units="ms">Timestamp (time since system boot).</field>
+      <field type="uint8_t" name="commanding_input">input_id that commands.</field>
+      <field type="uint8_t" name="flags" enum="SD_INPUT_STATUS_FLAGS" display="bitmask">State of the inputs.</field>
+      <field type="uint8_t" name="secondary_input" invalid="UINT8_MAX">input_id holding the secondary slot. UINT8_MAX: none.</field>
+      <field type="uint8_t" name="designated_input" invalid="UINT8_MAX">The designated primary (RC_PRI_CTRL), e.g. 0 for a radio receiver wired to the flight controller. UINT8_MAX: none, command is acquired.</field>
+      <field type="uint8_t" name="handover_switch" enum="SD_INPUT_HANDOVER_SWITCH">The designated primary's handover switch.</field>
+      <field type="uint8_t" name="reclaim_input" invalid="UINT8_MAX">input_id demoted by an automatic handover that may still reclaim command. UINT8_MAX: none.</field>
+      <field type="uint16_t" name="reclaim_remaining_ms" units="ms">Time left for reclaim_input to reclaim command. 0: none.</field>
+      <field type="uint8_t" name="secondary_mode">RC_SEC_MODE: 0 disabled, 1 automatic handover on link loss, 2 merge and automatic handover.</field>
+      <field type="uint16_t" name="commanded_handovers">MAV_CMD_SD_INPUT_HANDOVER carried out, since boot.</field>
+      <field type="uint16_t" name="automatic_handovers">Command moved on total link loss, since boot.</field>
+      <field type="uint16_t" name="switch_handovers">Command moved by the handover switch, since boot.</field>
+      <field type="uint16_t" name="reclaims">Automatic handovers undone by the demoted input returning in time, since boot.</field>
+      <field type="uint16_t" name="link_switches">Selected link changes within the commanding input, since boot.</field>
+      <field type="uint8_t[4]" name="link_input" invalid="[UINT8_MAX]">Per link slot: its input_id. UINT8_MAX: slot unused.</field>
+      <field type="uint8_t[4]" name="link_id">Per link slot: its link_id.</field>
+      <field type="uint8_t[4]" name="link_source">Per link slot: where its frames come from (input_rc RC_INPUT_SOURCE: 6 MAVLink, 14 CRSF, ...).</field>
+      <field type="uint8_t[4]" name="link_flags" enum="SD_INPUT_LINK_FLAGS" display="bitmask">Per link slot: its state.</field>
+      <field type="uint16_t[4]" name="link_age_ms" units="ms" invalid="[UINT16_MAX]">Per link slot: since its last frame. UINT16_MAX: never heard, or longer.</field>
+      <field type="uint8_t[4]" name="link_quality" units="%" invalid="[UINT8_MAX]">Per link slot: link quality 0-100. UINT8_MAX: unknown.</field>
     </message>
   </messages>
 </mavlink>
