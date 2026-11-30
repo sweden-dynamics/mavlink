@@ -110,7 +110,7 @@
       <field type="uint8_t" name="handover_switch" enum="SD_INPUT_HANDOVER_SWITCH">The designated primary's handover switch.</field>
       <field type="uint8_t" name="reclaim_input" invalid="UINT8_MAX">input_id demoted by an automatic handover that may still reclaim command. UINT8_MAX: none.</field>
       <field type="uint16_t" name="reclaim_remaining_ms" units="ms">Time left for reclaim_input to reclaim command. 0: none.</field>
-      <field type="uint8_t" name="secondary_mode">RC_SEC_MODE: 0 disabled, 1 automatic handover on link loss, 2 merge and automatic handover.</field>
+      <field type="uint8_t" name="secondary_mode">RC_SEC_MODE: 0 disabled, 1 automatic handover on link loss.</field>
       <field type="uint16_t" name="commanded_handovers">MAV_CMD_SD_INPUT_HANDOVER carried out, since boot.</field>
       <field type="uint16_t" name="automatic_handovers">Command moved on total link loss, since boot.</field>
       <field type="uint16_t" name="switch_handovers">Command moved by the handover switch, since boot.</field>
